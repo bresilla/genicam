@@ -67,13 +67,15 @@ option("tests")
     set_description("Enable tests")
 option_end()
 
--- GenICam SDK package (download from EMVA)
--- This package downloads the official GenICam SDK and extracts it
+-- GenICam SDK configuration
 local GENICAM_VERSION = "2025.10"
 local GENICAM_SDK_VERSION = "V3_5_0"
 local GENICAM_XTRA_DIR = path.join(os.projectdir(), "xtra")
 local GENICAM_PKG_DIR = path.join(GENICAM_XTRA_DIR, "GenICam_Package_" .. GENICAM_VERSION)
 local GENICAM_SDK_DIR = path.join(GENICAM_XTRA_DIR, "genicam_sdk")
+
+-- GenICam SDK package (download from EMVA)
+-- This package downloads the official GenICam SDK and extracts it
 
 package("genicam_sdk")
     set_homepage("https://www.emva.org/standards-technology/genicam/")
@@ -250,6 +252,28 @@ if has_config("tests") then
     add_requires("doctest")
 end
 
+-- Add GenICam SDK include directories globally (after package fetch ensures dirs exist)
+-- These are added globally so all targets can access the GenICam headers
+if os.isdir(GENICAM_SDK_DIR) then
+    local cpp_include = path.join(GENICAM_SDK_DIR, "library", "CPP", "include")
+    local c_include = path.join(GENICAM_SDK_DIR, "library", "C", "include")
+    local gentl_include = path.join(GENICAM_PKG_DIR, "GenTL")
+    local gendc_include = path.join(GENICAM_PKG_DIR, "GenDC")
+    local sfnc_include = path.join(GENICAM_PKG_DIR, "SFNC")
+    
+    if os.isdir(cpp_include) then add_includedirs(cpp_include) end
+    if os.isdir(c_include) then add_includedirs(c_include) end
+    if os.isdir(gentl_include) then add_includedirs(gentl_include) end
+    if os.isdir(gendc_include) then add_includedirs(gendc_include) end
+    if os.isdir(sfnc_include) then add_includedirs(sfnc_include) end
+    
+    -- Add library directory
+    local bin_dir = path.join(GENICAM_SDK_DIR, "bin", "Linux64_x64")
+    if os.isdir(bin_dir) then
+        add_linkdirs(bin_dir)
+    end
+end
+
 -- Main library target
 target("genicam")
     set_kind("static")
@@ -258,8 +282,8 @@ target("genicam")
     -- Add header files
     add_headerfiles("include/(genicam/**.hpp)")
     add_includedirs("include", {public = true})
-    -- Link GenICam SDK
-    add_packages("genicam_sdk")
+    -- Link GenICam SDK (public so dependents get the includes/links)
+    add_packages("genicam_sdk", {public = true})
 
     -- Set install files
     add_installfiles("include/(genicam/**.hpp)")
@@ -269,7 +293,7 @@ target("genicam")
     end)
 target_end()
 
--- Examples (only build when entropy is the main project)
+-- Examples (only build when genicam is the main project)
 if has_config("examples") and os.projectdir() == os.curdir() then
     for _, filepath in ipairs(os.files("examples/*.cpp")) do
         local filename = path.basename(filepath)
@@ -277,13 +301,12 @@ if has_config("examples") and os.projectdir() == os.curdir() then
             set_kind("binary")
             add_files(filepath)
             add_deps("genicam")
-            -- add_packages("concord")
             add_includedirs("include")
         target_end()
     end
 end
 
--- Tests (only build when entropy is the main project)
+-- Tests (only build when genicam is the main project)
 if has_config("tests") and os.projectdir() == os.curdir() then
     for _, filepath in ipairs(os.files("test/*.cpp")) do
         local filename = path.basename(filepath)
@@ -291,8 +314,7 @@ if has_config("tests") and os.projectdir() == os.curdir() then
             set_kind("binary")
             add_files(filepath)
             add_deps("genicam")
-            -- add_packages("concord")
-            add_packages("doctest")
+            add_packages("genicam_sdk", "doctest")
             add_includedirs("include")
             add_defines("DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN")
             -- Add as test
