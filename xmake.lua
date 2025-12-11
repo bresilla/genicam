@@ -302,6 +302,34 @@ if has_config("examples") and os.projectdir() == os.curdir() then
             add_files(filepath)
             add_deps("genicam")
             add_includedirs("include")
+            -- Add Aravis/glib using pkg-config at load time
+            on_load(function (target)
+                -- Get glib paths
+                local glib_includedir = os.iorun("pkg-config --variable=includedir glib-2.0"):trim()
+                local glib_libdir = os.iorun("pkg-config --variable=libdir glib-2.0"):trim()
+                local aravis_includedir = os.iorun("pkg-config --variable=includedir aravis-0.8"):trim()
+                local aravis_libdir = os.iorun("pkg-config --variable=libdir aravis-0.8"):trim()
+                
+                if glib_includedir and #glib_includedir > 0 then
+                    target:add("includedirs", glib_includedir)
+                    target:add("includedirs", path.join(glib_includedir, "glib-2.0"))
+                    target:add("includedirs", path.join(glib_libdir, "glib-2.0/include"))
+                end
+                if glib_libdir and #glib_libdir > 0 then
+                    target:add("linkdirs", glib_libdir)
+                end
+                if aravis_includedir and #aravis_includedir > 0 then
+                    target:add("includedirs", aravis_includedir)
+                    target:add("includedirs", path.join(aravis_includedir, "aravis-0.8"))
+                end
+                if aravis_libdir and #aravis_libdir > 0 then
+                    target:add("linkdirs", aravis_libdir)
+                end
+                
+                target:add("links", "aravis-0.8", "gio-2.0", "gobject-2.0", "glib-2.0")
+                target:add("cxflags", "-pthread")
+                target:add("ldflags", "-pthread")
+            end)
         target_end()
     end
 end

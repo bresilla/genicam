@@ -5,6 +5,10 @@
     "clang@latest",
     "clang-tools@latest",
     "stdenv@latest",
+    "aravis@latest",
+    "aravis.dev",
+    "glib@latest",
+    "glib.dev"
   ],
   "shell": {
     "init_hook": [
